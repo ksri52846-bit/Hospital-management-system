@@ -1,0 +1,8 @@
+.ward-workspace { display: grid; gap: 16px; min-width: 0; }
+.ward-workspace .metrics { margin: 0; }
+.ward-form { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.ward-form h2, .ward-form h3 { flex-basis: 100%; margin: 0; }
+.ward-form label { max-width: 100%; }
+.ward-workspace > .ward-form, .ward-detail { padding: 16px; }
+.ward-detail > * + * { margin-top: 12px; }
+.ward-pagination { margin-top: 12px; }

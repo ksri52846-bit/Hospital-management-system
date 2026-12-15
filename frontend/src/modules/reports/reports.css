@@ -1,0 +1,28 @@
+.reports, .report-overview, .report-departments { display: grid; gap: 16px; min-width: 0; align-content: start; }
+.reports { grid-template-columns: minmax(0, 1fr); }
+.reports header p, .reports small, .report-overview p { color: var(--muted); }
+.report-filters, .report-range, .report-cards, .report-visuals { display: flex; flex-wrap: wrap; gap: 16px; }
+.report-filters { align-items: end; }
+.report-filters label { flex: 1 1 155px; min-width: 0; }
+.report-filters small { flex-basis: 100%; }
+.report-range { align-items: center; justify-content: space-between; }
+.report-cards section { flex: 1 1 195px; min-width: 0; overflow-wrap: anywhere; }
+.report-cards svg { color: var(--accent); float: right; }
+.report-cards h2 { font-size: 14px; color: var(--muted); }
+.report-cards strong { display: block; margin-top: 10px; font-size: 26px; font-variant-numeric: tabular-nums; }
+.report-overview { flex: 2 1 420px; grid-template-columns: minmax(0, 1fr); }
+.report-overview svg { width: 100%; }
+.report-departments { flex: 1 1 320px; grid-template-columns: minmax(0, 1fr); }
+.report-ring { display: grid; place-items: center; justify-self: center; width: 150px; height: 150px; border-radius: 50%; }
+.report-ring strong { display: grid; place-items: center; background: white; border-radius: 50%; width: 108px; height: 108px; font-size: 20px; }
+.report-dot { display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; }
+.reports .table-scroll { overflow: auto; max-height: 380px; min-width: 0; }
+.reports table { min-width: 100%; width: 100%; font-variant-numeric: tabular-nums; }
+.reports th, .reports td { text-align: left; padding: 10px; }
+.reports th[scope=row] { white-space: normal; overflow-wrap: anywhere; }
+.reports caption { text-align: left; padding: 8px 0; font-weight: 650; }
+.reports :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 540px) {
+  .report-filters button, .report-range button { width: 100%; }
+  .reports .panel { padding: 14px; }
+}

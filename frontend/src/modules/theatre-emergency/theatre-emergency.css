@@ -1,0 +1,42 @@
+.theatre-emergency.stack,
+.theatre-emergency .stack {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.theatre-emergency .panel {
+  padding: 1rem;
+}
+
+.theatre-emergency .panel > :first-child,
+.theatre-emergency .panel > :last-child {
+  margin-block: 0;
+}
+
+.theatre-emergency details[open] > summary {
+  margin-bottom: 1rem;
+}
+
+.theatre-emergency label {
+  display: grid;
+  gap: 0.25rem;
+  max-width: 32rem;
+}
+
+.theatre-emergency button {
+  justify-self: start;
+}
+
+.theatre-emergency-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  gap: 1rem;
+  margin: 0;
+}
+
+.theatre-emergency-summary dd {
+  margin: 0;
+  color: var(--navy);
+  font-size: 1.5rem;
+  font-weight: 700;
+}

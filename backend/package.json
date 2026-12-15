@@ -1,0 +1,26 @@
+{
+  "name": "@careplus/backend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "api": "node --use-system-ca --env-file-if-exists=.env scripts/dev.js --once",
+    "dev": "node --use-system-ca --env-file-if-exists=.env scripts/dev.js",
+    "start": "node --use-system-ca --env-file-if-exists=.env src/server.js",
+    "migrate": "node --env-file-if-exists=.env src/db/migrate.js",
+    "seed": "node --env-file-if-exists=.env src/db/seeds/admin.js",
+    "seed:demo": "node --env-file=.env src/db/seeds/demo.js",
+    "recover:admin": "node scripts/recover-admin.js",
+    "activate:doctor": "node scripts/activate-doctor.js",
+    "test": "node --env-file-if-exists=.env.test --test"
+  },
+  "dependencies": {
+    "bcrypt": "^6.0.0",
+    "cors": "^2.8.5",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.0.0",
+    "helmet": "^8.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.16.0",
+    "zod": "^4.0.0"
+  }
+}

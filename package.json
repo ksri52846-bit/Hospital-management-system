@@ -1,0 +1,15 @@
+{
+  "name": "careplus",
+  "private": true,
+  "workspaces": ["backend", "frontend"],
+  "scripts": {
+    "local": "npm run build -w frontend -- --mode local-https && npm run api -w backend -- --local-ui",
+    "dev": "npm run dev -w frontend --",
+    "preview": "npm run preview -w frontend",
+    "api": "npm run api -w backend",
+    "build": "npm run build -w frontend",
+    "test": "npm test -w backend",
+    "migrate": "npm run migrate -w backend",
+    "seed": "npm run seed -w backend"
+  }
+}

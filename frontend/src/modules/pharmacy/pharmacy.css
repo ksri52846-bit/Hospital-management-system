@@ -1,0 +1,22 @@
+.pharmacy-page { display: grid; gap: 16px; }
+.pharmacy-page .clinical-summary { margin: 0; }
+.pharmacy-page .clinical-summary article,
+.pharmacy-page > .clinical-form,
+.pharmacy-detail { padding: 16px; }
+.pharmacy-detail h3 { margin: 18px 0 8px; }
+.pharmacy-page .toolbar { padding: 12px 16px; }
+.pharmacy-status { text-transform: capitalize; overflow-wrap: anywhere; }
+.pharmacy-status.batch-expiring { color: #805100; }
+.pharmacy-status.batch-expired { color: #a52920; }
+.pharmacy-page td button { overflow-wrap: anywhere; text-align: left; }
+
+@media print {
+  body:has(.prescription-document) .workspace { display: block; }
+  body:has(.prescription-document) .sidebar,
+  body:has(.prescription-document) .topbar,
+  body:has(.prescription-document) .skip,
+  body:has(.prescription-document) .toast,
+  .pharmacy-page:has(.prescription-document) > :not(.pharmacy-detail),
+  .pharmacy-page:has(.prescription-document) .prescription-controls { display: none; }
+  .pharmacy-page:has(.prescription-document) .pharmacy-detail { border: 0; box-shadow: none; }
+}
