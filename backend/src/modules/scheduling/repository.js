@@ -9,10 +9,10 @@ const resources = {
     counts: "'total', count(*)",
   },
   doctors: {
-    from: 'doctors r',
+    from: 'doctors r JOIN users u ON u.id = r.user_id',
     fields: 'r.registration_no AS "registrationNo", r.specialty, r.availability',
     status: 'r.availability',
-    search: "lower(r.registration_no || ' ' || r.specialty)",
+    search: "lower(coalesce(u.full_name, '') || ' ' || r.registration_no || ' ' || r.specialty)",
     counts: "'total', count(*), 'available', count(*) FILTER (WHERE r.availability = 'available'), 'onLeave', count(*) FILTER (WHERE r.availability = 'on_leave')",
   },
   appointments: {
@@ -55,6 +55,8 @@ export function read(client, resource, identity, id) {
 export async function list(client, resource, identity, { page, limit, status, search, sort, order }, timeZone) {
   const config = resources[resource]
   const policy = scope(resource, identity)
+  const directoryFields = resource === 'doctors' ? ', u.full_name AS "doctorName"'
+    : resource === 'patients' && policy.fields ? ', r.created_at AS "registeredAt"' : ''
   const scoped = `FROM ${config.from} WHERE $1::uuid IS NOT NULL AND (${policy.where})`
   const filter = `${scoped} AND ($2 = 'all' OR ${config.status} = $2)
     AND ($3 = '' OR position($3 IN ${policy.search ?? config.search}) > 0)`
@@ -64,7 +66,7 @@ export async function list(client, resource, identity, { page, limit, status, se
     (SELECT count(*)::integer ${filter}) AS total,
     (SELECT jsonb_build_object(${config.counts}) ${scoped}) AS counts,
     COALESCE((SELECT jsonb_agg(to_jsonb(item) - 'sort_value' ORDER BY item.sort_value ${direction}, item.id) FROM (
-      SELECT r.id, r.version, ${sortField} AS sort_value, ${config.fields}${policy.fields}
+      SELECT r.id, r.version, ${sortField} AS sort_value, ${config.fields}${policy.fields}${directoryFields}
       ${filter} ORDER BY sort_value ${direction}, r.id LIMIT $4 OFFSET $5
     ) item), '[]') AS data`, [
     identity.id, status, search, limit, (page - 1) * limit, ...(resource === 'appointments' ? [timeZone] : []),

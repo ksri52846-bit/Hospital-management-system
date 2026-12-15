@@ -147,7 +147,10 @@ function Editor({ resource, mode, row, close, saved }) {
 }
 
 function rowActions(resource, row, can) {
-  if (resource === 'patients') return !row.archivedAt && can('update') ? [['edit', 'Edit demographics']] : []
+  if (resource === 'patients') return [
+    ['view', 'View'],
+    ...(!row.archivedAt && can('update') ? [['edit', 'Edit demographics']] : []),
+  ]
   if (resource === 'doctors') return [
     ['schedule', 'View slots'],
     ...(can('update') ? [['edit', 'Edit profile']] : []),
@@ -158,15 +161,41 @@ function rowActions(resource, row, can) {
   return allowed.filter(can).map(action => [action, actionLabels[action]])
 }
 
-function rowValues(resource, row) {
-  if (resource === 'patients') return [row.patientNo, row.fullName, row.archivedAt ? 'Archived' : 'Active']
-  if (resource === 'doctors') return [row.registrationNo, row.specialty, display(row.availability)]
+const hospitalDate = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', dateStyle: 'medium' })
+const calendar = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' })
+
+function patientAge(birthDate) {
+  if (!birthDate) return null
+  const today = calendar.format(new Date())
+  return Number(today.slice(0, 4)) - Number(birthDate.slice(0, 4)) - Number(today.slice(5) < birthDate.slice(5))
+}
+
+const patientFields = [
+  ['patientNo', 'Patient ID'], ['fullName', 'Patient name'], ['birthDate', 'Age', patientAge],
+  ['gender', 'Gender'], ['bloodGroup', 'Blood group'], ['phone', 'Contact number'],
+  ['registeredAt', 'Registration date', value => hospitalDate.format(new Date(value))],
+  ['archivedAt', 'Status', value => <span className={value ? 'badge' : 'badge active'}>{value ? 'Archived' : 'Active'}</span>],
+]
+
+export function patientColumns(row) {
+  return patientFields.filter(([field]) => Object.hasOwn(row, field))
+}
+
+function patientValue(row, [field, , format]) {
+  const value = row[field]
+  if (field !== 'archivedAt' && !value) return '—'
+  return format ? format(value) : value
+}
+
+function rowValues(resource, row, fields) {
+  if (resource === 'patients') return fields.map(field => patientValue(row, field))
+  if (resource === 'doctors') return [row.registrationNo, row.doctorName, row.specialty,
+    <span className={row.availability === 'available' ? 'badge active' : 'badge'}>{display(row.availability)}</span>]
   return [row.patientName ?? '—', row.specialty, formatDate(row.startsAt), display(row.status)]
 }
 
 const columns = {
-  patients: ['Number', 'Name', 'Status'],
-  doctors: ['Registration', 'Specialty', 'Availability'],
+  doctors: ['Registration', 'Doctor name', 'Specialty / department', 'Availability'],
   appointments: ['Patient', 'Specialty', 'Start', 'Status'],
 }
 
@@ -177,7 +206,6 @@ export function SchedulingPage({ resource }) {
   const readable = can('read')
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
-  const showRecords = resource !== 'patients' || search.trim().length > 0
   const [status, setStatus] = useState('all')
   const [revision, setRevision] = useState(0)
   const [result, setResult] = useState(null)
@@ -187,16 +215,18 @@ export function SchedulingPage({ resource }) {
   const adding = can('create') && params.get('action') === 'add'
   const requestKey = JSON.stringify([resource, user.id, page, search, status, revision])
   useEffect(() => {
-    if (!readable || !showRecords) return
+    if (!readable) return
     const controller = new AbortController()
-    list(resource, { page, search, status }, controller.signal)
+    list(resource, { page, search, status, limit: resource === 'doctors' ? 50 : 20 }, controller.signal)
       .then(data => setResult({ key: requestKey, data }))
       .catch(error => { if (!controller.signal.aborted) setResult({ key: requestKey, error: errorMessage(error) }) })
     return () => controller.abort()
-  }, [resource, readable, showRecords, requestKey, page, search, status])
+  }, [resource, readable, requestKey, page, search, status])
   if (!readable) return <section className="panel empty"><h1>{labels[resource]}</h1><p>You do not have access to this directory.</p></section>
-  const current = showRecords && result?.key === requestKey ? result : null
+  const current = result?.key === requestKey ? result : null
   const data = current?.data
+  const fields = resource === 'patients' ? patientColumns(data?.data[0] ?? {}) : null
+  const headers = fields ? fields.map(([, label]) => label) : columns[resource]
   function closeEditor() {
     setEdit(null)
     if (adding) {
@@ -212,11 +242,11 @@ export function SchedulingPage({ resource }) {
       setStatus('all')
       setPage(1)
     }
-    setCreatedId(resource === 'patients' ? null : id ?? null)
+    setCreatedId(id ?? null)
     setNotice(id ? addedLabels[resource] : 'Changes saved.')
     setRevision(value => value + 1)
   }
-  return <section>
+  return <section className={resource}>
     <div className="heading"><h1>{labels[resource]}</h1>
       {can('create') && <button className="primary" onClick={() => setParams({ action: 'add' }, { replace: true })}>{addLabel(resource)}</button>}</div>
     {notice && <p role="status">{notice}</p>}
@@ -229,28 +259,32 @@ export function SchedulingPage({ resource }) {
           <option value="all">All</option>{statuses[resource].map(value => <option key={value} value={value}>{display(value)}</option>)}
         </select></label>
       </div>
-      {showRecords && !current && <p className="empty" role="status">Loading {labels[resource].toLowerCase()}…</p>}
+      {!current && <p className="empty" role="status">Loading {labels[resource].toLowerCase()}…</p>}
       {current?.error && <div className="empty"><p className="error" role="alert">{current.error}</p>
         <button onClick={() => setRevision(value => value + 1)}>Retry</button></div>}
       {data && (data.data.length ? <div className="table-scroll" role="region" tabIndex={0} aria-label={labels[resource]}><table><thead><tr>
-        {columns[resource].map(column => <th key={column} scope="col">{column}</th>)}<th scope="col">Actions</th>
+        {headers.map(column => <th key={column} scope="col">{column}</th>)}<th scope="col">Actions</th>
       </tr></thead><tbody>{data.data.map(row => <tr key={row.id}>
-        {rowValues(resource, row).map((value, index) => <td key={columns[resource][index]}>
-          {value} {index === 0 && createdId === row.id && <span className="badge">New</span>}
+        {rowValues(resource, row, fields).map((value, index) => <td key={headers[index]}>
+          {value ?? <span className="unavailable">Unavailable</span>} {index === 0 && createdId === row.id && <span className="badge">New</span>}
         </td>)}
         <td>{rowActions(resource, row, can).map(([mode, label]) => <button key={mode} className="quiet" onClick={() => setEdit({ mode, row })}>{label}</button>)}
           {resource === 'appointments' && row.patientId && user.roles.includes('Doctor') &&
             user.permissions.includes('records.create') && ['checked_in', 'completed'].includes(row.status) &&
             <Link to="../medical-records" state={{ appointmentId: row.id }}>Open encounter</Link>}
         </td>
-      </tr>)}</tbody></table></div> : <p className="empty">No matching records.</p>)}
+      </tr>)}</tbody></table></div> : <p className="empty">{search.trim() || status !== 'all' ? 'No matching records.' : 'No ' + labels[resource].toLowerCase() + ' available.'}</p>)}
       {data && (resource !== 'patients' || data.meta.total > data.meta.limit || page > 1) && <div className="heading toolbar"><button disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</button>
         <span>Page {page} · {data.meta.total} results</span>
         <button disabled={page * data.meta.limit >= data.meta.total} onClick={() => setPage(page + 1)}>Next</button></div>}
     </div>
     {adding && <Editor resource={resource} mode="create" close={closeEditor} saved={saved} />}
     {edit?.mode === 'schedule' && <SlotSchedule doctor={edit.row} close={() => setEdit(null)} />}
-    {edit && edit.mode !== 'schedule' && <Editor resource={resource} {...edit} close={() => {
+    {edit?.mode === 'view' && <Dialog title="Patient details" close={() => setEdit(null)}>
+      <dl className="patient-details">{patientColumns(edit.row).map(field =>
+        <div key={field[0]}><dt>{field[1]}</dt><dd>{patientValue(edit.row, field)}</dd></div>)}</dl>
+    </Dialog>}
+    {edit && !['schedule', 'view'].includes(edit.mode) && <Editor resource={resource} {...edit} close={() => {
       setEdit(null)
       setRevision(value => value + 1)
     }} saved={saved} />}

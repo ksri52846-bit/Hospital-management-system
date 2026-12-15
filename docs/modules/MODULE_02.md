@@ -64,7 +64,13 @@ Use the [Module 02 engineering skill](../../skills/patient-scheduling/SKILL.md) 
 
 ## Implemented behavior
 
-The Scheduling dashboard shows Add doctor, Add patient and Add appointment with the corresponding read and create permissions. The Patients page only requests and displays matching records after a nonblank name or number search. Clearing the search or saving a new patient hides the results. Appointment selection is independent. Doctor and appointment lists return to page one and mark the new row after creation.
+The Scheduling dashboard shows Add doctor, Add patient and Add appointment with the corresponding read and create permissions. Patients load 20 authorized rows per page and Doctors load 50. Clearing a search restores the status-filtered list. Creation resets the filters and marks the new row. Appointment selection is independent. Patient View displays the same authorized fields as the current list row.
+
+For the local development fixtures only, set SYNTHETIC_SEED=yes and run `npm.cmd run seed:demo -w backend -- --patients` after the operations seed. CAREPLUS_PATIENTS_V1 replaces five untouched, audit-linked provisional identities with registered identities and adds five registrations. The transaction keeps patient UUIDs, creation times and emergency links intact. Repeat runs leave the data unchanged. The registry has no blood group column. The UI omits missing fields and never derives a blood group.
+
+GET /patients includes registeredAt from created_at for the demographic projection only. Age uses birthDate and the India calendar date. The limited projection retains number, name and archive state. Blood group has no registry field. GET /doctors includes doctorName from the linked user's full_name and supports search by name, registration or specialty. Specialty identifies the department. Neither list changes grants, write payloads, audit handling or lock order.
+
+For local synthetic development with SYNTHETIC_SEED=yes, run `npm.cmd run seed:demo -w backend -- --doctors`. The dedicated CAREPLUS_DIRECTORY_V1 marker and account lock protect repeat runs. This transaction adds ten Doctor identities and profiles without creating patients, appointments or slots.
 
 - Receptionists can register patients, edit permitted demographics, and manage booking, rescheduling, cancellation, and check-in. An intake phone number is demographic information only and carries no verification status. Hospital Administrator and Billing Staff patient reads return a limited projection. The patient self projection uses an existing account linkage. Patient account provisioning and contact changes remain closed until their contracts are approved.
 - Hospital Administrators create and update doctor profiles, publish slots, and deactivate doctors. Unavailability and deactivation reject changes while affected active appointments extend into the future. Adjacent published slots are allowed.

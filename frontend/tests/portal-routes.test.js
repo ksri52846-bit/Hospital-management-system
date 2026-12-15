@@ -26,9 +26,39 @@ const { state } = await vite.ssrLoadModule('/src/context/Auth.jsx')
 const { AuthPage } = await vite.ssrLoadModule('/src/modules/authentication/AuthPage.jsx')
 const { Workspace } = await vite.ssrLoadModule('/src/layouts/Workspace.jsx')
 const { PortalDashboard } = await vite.ssrLoadModule('/src/modules/authentication/PortalHome.jsx')
-const { SchedulingPage } = await vite.ssrLoadModule('/src/modules/scheduling/SchedulingPage.jsx')
+const { ActivityChart, HospitalOverview } = await vite.ssrLoadModule('/src/modules/authentication/HospitalOverview.jsx')
+const { SchedulingPage, patientColumns } = await vite.ssrLoadModule('/src/modules/scheduling/SchedulingPage.jsx')
+test('patient table and view use only the fields returned by scheduling', () => {
+  const row = { patientNo: 'TEST', fullName: 'Synthetic', archivedAt: null }
+  const labels = record => patientColumns(record).map(([, label]) => label)
+  assert.deepEqual(labels(row), ['Patient ID', 'Patient name', 'Status'])
+  assert.deepEqual(labels({ ...row, birthDate: null, gender: null, phone: null, registeredAt: null }),
+    ['Patient ID', 'Patient name', 'Age', 'Gender', 'Contact number', 'Registration date', 'Status'])
+})
 const render = (path, child) => renderToStaticMarkup(h(MemoryRouter, { initialEntries: [path] }, child))
 const login = h(AuthPage, { mode: 'login' })
+
+test('dashboard summaries require live module access and exclude preview links', () => {
+  const user = { roles: ['Super Admin'], permissions: ['patients.read', 'reports.read', 'doctors.read'] }
+  const groups = [{ items: [{ path: '/admin/patients' }, { path: '/admin/doctors', preview: 'doctors' },
+    { path: '/admin/appointments' }, { path: '/admin/reports' }] }]
+  const html = render('/admin/dashboard', h(HospitalOverview, { user, groups }))
+  assert.match(html, /Registered patients/)
+  assert.match(html, /Recent registrations/)
+  assert.match(html, /Last 7 days/)
+  assert.doesNotMatch(html, /Doctors|Appointments today/)
+  user.permissions = []
+  assert.equal(render('/admin/dashboard', h(HospitalOverview, { user, groups })), '')
+})
+
+test('dashboard chart shows only returned metrics and distinguishes zero activity', () => {
+  const day = { from: '2026-12-08', appointments: 4 }
+  const chart = series => renderToStaticMarkup(h(ActivityChart, { series }))
+  assert.match(chart([day]), /Appointments/)
+  assert.doesNotMatch(chart([day]), /Registrations/)
+  assert.match(chart([{ ...day, patients: 2 }]), /height:50%/)
+  assert.match(chart([{ ...day, appointments: 0 }]), /No activity/)
+})
 
 test('retired portal links leave the common login available and allow switching accounts', () => {
   for (const role of ['Nurse', 'Patient']) {
@@ -42,14 +72,15 @@ test('retired portal links leave the common login available and allow switching 
   }
 })
 
-test('patients starts without a record list and appointment selection stays available', () => {
+test('patients loads the directory immediately and appointment selection stays available', () => {
   state.user = { id: 'test', roles: ['Receptionist'], permissions: [
     'patients.read', 'patients.create', 'appointments.read', 'appointments.create',
   ] }
   const patients = render('/staff/patients', h(SchedulingPage, { resource: 'patients' }))
   assert.match(patients, /Add patient/)
   assert.match(patients, /Search by patient name or number/)
-  assert.doesNotMatch(patients, /Loading patients|<table|Previous|Next|No matching records/)
+  assert.match(patients, /Loading patients/)
+  assert.doesNotMatch(patients, /<table|Previous|Next|No matching records/)
   const booking = render('/staff/appointments?action=add', h(SchedulingPage, { resource: 'appointments' }))
   assert.match(booking, /Loading appointments/)
   assert.match(booking, /name="patientId"/)

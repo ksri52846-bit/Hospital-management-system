@@ -20,9 +20,54 @@ const medicines = [
   ['Pantoprazole','Gastrointestinal'], ['Artificial tears','Ophthalmic'], ['Oral rehydration salts','Electrolytes'],
   ['Cetirizine','Antihistamine'],
 ]
+const directory = process.argv.includes('--doctors')
+const registry = process.argv.includes('--patients')
+const directoryProfiles = [
+  ['Aravind Kumar', 'Cardiology'], ['Priya Sharma', 'Paediatrics'],
+  ['Rahul Menon', 'Orthopaedics'], ['Divya Krishnan', 'Obstetrics and Gynaecology'],
+  ['Sanjay Kumar', 'General Medicine'], ['Meena Lakshmi', 'Dermatology'],
+  ['Karthik Raj', 'Neurology'], ['Anitha Devi', 'Ophthalmology'],
+  ['Vignesh Anand', 'General Surgery'], ['Swetha Raman', 'Pulmonology'],
+]
 const operations = process.argv.includes('--operations')
 const portals = process.argv.includes('--portals')
-const reason = portals ? 'CAREPLUS_PORTALS_V1' : operations ? 'CAREPLUS_OPERATIONS_V1' : 'CAREPLUS_DEMO_V1'
+const reason = registry ? 'CAREPLUS_PATIENTS_V1' : directory ? 'CAREPLUS_DIRECTORY_V1' : portals ? 'CAREPLUS_PORTALS_V1' : operations ? 'CAREPLUS_OPERATIONS_V1' : 'CAREPLUS_DEMO_V1'
+
+async function seedRegistry(client, requestId, add) {
+  const profiles = [
+    ['Anjali Nair', '1991-04-18', 'Female'], ['Rohan Kulkarni', '1985-09-23', 'Male'],
+    ['Kavya Iyer', '2001-12-08', 'Female'], ['Aditya Reddy', '1976-01-15', 'Male'],
+    ['Sneha Joshi', '1995-08-07', 'Female'], ['Vikram Pillai', '1988-02-19', 'Male'],
+    ['Deepika Rao', '1999-06-24', 'Female'], ['Siddharth Bose', '1964-05-11', 'Male'],
+    ['Lakshmi Krishnan', '1979-10-27', 'Female'], ['Naveen Thomas', '1993-03-06', 'Male'],
+  ]
+  const { rows } = await client.query(`
+    SELECT p.id FROM patients p JOIN emergency_cases e ON e.patient_id=p.id
+    JOIN audit_logs a ON a.entity_id=p.id AND a.entity_type='patients'
+    JOIN audit_logs b ON b.entity_id=e.id AND b.entity_type='emergency_cases'
+      AND b.request_id=a.request_id AND b.reason=a.reason AND b.action=a.action
+    WHERE a.action='demo.insert' AND a.reason='CAREPLUS_OPERATIONS_V1'
+      AND p.provisional AND p.patient_no LIKE 'TMP-%' AND p.full_name='Unidentified patient'
+      AND p.user_id IS NULL AND p.version=1 AND p.archived_at IS NULL
+      AND p.birth_date IS NULL AND p.phone IS NULL AND p.gender IS NULL
+      AND e.status='registered' AND e.version=1
+    ORDER BY p.id FOR UPDATE OF p,e`)
+  if (rows.length !== 5 || new Set(rows.map(row => row.id)).size !== 5) {
+    throw new Error('Expected five untouched demo intakes')
+  }
+  for (const [i, profile] of profiles.entries()) {
+    const args = [...profile, '+120255501' + (50 + i)]
+    if (i < rows.length) {
+      const entityId = rows[i].id
+      await client.query(`UPDATE patients SET full_name=$1,birth_date=$2,gender=$3,phone=$4,
+        provisional=false,patient_no=DEFAULT,version=version+1,updated_at=now() WHERE id=$5`,
+      [...args, entityId])
+      await audit(client, { action: 'demo.update', entity: 'patients', entityId, requestId, reason })
+    } else {
+      await add('patients', 'INSERT INTO patients(full_name,birth_date,gender,phone) VALUES($1,$2,$3,$4)', args)
+    }
+  }
+}
 
 function localDatabase(value, role) {
   const url = new URL(value)
@@ -31,6 +76,7 @@ function localDatabase(value, role) {
 }
 
 async function seedDemo() {
+  if ([registry, directory, operations, portals].filter(Boolean).length > 1) throw new Error('Select one demo workflow')
   const settings = readEnvironment(process.env)
   if (settings.NODE_ENV !== 'development' || process.env.SYNTHETIC_SEED !== 'yes') throw new Error('Development only')
   const env = process.env.MIGRATION_DATABASE_URL ? process.env :
@@ -55,9 +101,9 @@ async function seedDemo() {
         await log(entity, id, actorId)
         return id
       }
-      if (portals || operations) {
-        if (portals && operations) throw new Error('Select one demo workflow')
-        if (portals) await seedPortals(client, add, log, settings.HOSPITAL_TIME_ZONE)
+      if (registry || portals || operations) {
+        if (registry) await seedRegistry(client, requestId, add)
+        else if (portals) await seedPortals(client, add, log, settings.HOSPITAL_TIME_ZONE)
         else await seedOperations(client, add, log, settings.HOSPITAL_TIME_ZONE)
         await audit(client, { action: 'demo.complete', entity: 'seed', requestId, reason })
         return true
@@ -70,6 +116,19 @@ async function seedDemo() {
         await log('users', user.id)
         await add('user_roles', 'INSERT INTO user_roles(user_id,role_id) SELECT $1,id FROM roles WHERE name=$2', [user.id, role])
         return user.id
+      }
+      if (directory) {
+        for (const [i, [name, specialty]] of directoryProfiles.entries()) {
+          const key = String(i + 1).padStart(2, '0')
+          const duplicate = await query(`SELECT 1 FROM doctors d JOIN users u ON u.id=d.user_id
+            WHERE lower(trim(u.full_name)) IN (lower($1),lower($2))`, [name, 'Dr. ' + name])
+          if (duplicate.rowCount) throw new Error('Existing doctor name')
+          const id = await staff('Dr. ' + name, 'Doctor', 'directory' + key)
+          await add('doctors', 'INSERT INTO doctors(user_id,registration_no,specialty) VALUES($1,$2,$3)',
+            [id, 'CP-DEMO-IN-' + key, specialty])
+        }
+        await audit(client, { action: 'demo.complete', entity: 'seed', requestId, reason })
+        return true
       }
       const pharmacy = await staff('Sonia Iyer', 'Pharmacist', 'stock')
       const billing = await staff('Manav Desai', 'Billing Staff', 'billing')
@@ -130,7 +189,7 @@ async function seedDemo() {
 if (import.meta.main) {
   try {
     const created = await seedDemo()
-    const message = operations ? 'Inserted five theatres, surgeries and emergency intakes.' : 'Inserted ten linked cases and 22 staff accounts.'
+    const message = registry ? 'Completed five demo intakes and added five registrations.' : directory ? 'Inserted ten doctor profiles.' : operations ? 'Inserted five theatres, surgeries and emergency intakes.' : 'Inserted ten linked cases and 22 staff accounts.'
     console.log(created ? (portals ? 'Inserted ten linked portal cases.' : message) : 'Demo already seeded. No changes.')
   } catch (error) {
     console.error('Demo seed failed. Check development settings, migration access and sample conflicts.', error.code ?? '')

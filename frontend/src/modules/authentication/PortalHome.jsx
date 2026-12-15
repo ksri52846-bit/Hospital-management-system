@@ -4,6 +4,7 @@ import { useAuth } from '../../context/Auth.jsx'
 import { CalendarDays, ChevronRight, LockKeyhole, Plus, Search } from 'lucide-react'
 import { ModuleIcon } from '../../components/ModuleIcon.jsx'
 import { filterModules } from '../../layouts/navigation.js'
+import { HospitalOverview } from './HospitalOverview.jsx'
 
 export function PortalDashboard({ title: portalTitle = 'Admin' }) {
   const { user } = useAuth()
@@ -13,10 +14,11 @@ export function PortalDashboard({ title: portalTitle = 'Admin' }) {
   const date = new Intl.DateTimeFormat('en-GB', { dateStyle: 'full', timeZone: 'Asia/Kolkata' }).format(new Date())
   return <section className="portal-dashboard">
     <header className="dashboard-heading">
-      <small>Hospital management</small>
+      <small>Welcome to CarePlus</small>
       <h1>{portalTitle} Dashboard</h1>
       <p><CalendarDays size={16} aria-hidden="true" />{date}</p>
     </header>
+    <HospitalOverview key={[user.id, ...user.roles, ...user.permissions].join(':')} user={user} groups={groups} />
     <div className="module-tools">
       <h2>Hospital modules</h2>
       <label className="module-search">
