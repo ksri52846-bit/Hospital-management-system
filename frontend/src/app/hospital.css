@@ -106,6 +106,23 @@ button:not([class]), .secondary, .portal-switch {
 .portal-switch { margin-left: auto; font-size: 13px; text-decoration: none; }
 .work-area > main { padding: clamp(14px, 2vw, 28px); }
 .dashboard-heading { padding: 4px 0 6px; }
+.dashboard-heading.admin-banner {
+  padding: 24px clamp(16px, 3vw, 36px);
+  border-radius: 16px;
+  color: var(--navy);
+  background:
+    linear-gradient(90deg, #eaf7fa 30%, transparent 65%),
+    url('../assets/stethoscope.jpg') right 53% / min(100%, 720px) auto no-repeat,
+    #eaf7fa;
+}
+@media (max-width: 600px) {
+  .dashboard-heading.admin-banner {
+    padding-block: 18px;
+    background-size: auto, 420px auto;
+    background-position: center, right -90px center;
+    background-image: linear-gradient(90deg, #eaf7fa 58%, transparent 85%), url('../assets/stethoscope.jpg');
+  }
+}
 .dashboard-heading h1 { margin: 5px 0 10px; font-size: clamp(22px, 2vw, 29px); }
 .dashboard-heading p { display: flex; align-items: center; gap: 8px; color: var(--muted); }
 .hospital-overview { container-type: inline-size; }

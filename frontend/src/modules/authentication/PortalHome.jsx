@@ -6,16 +6,16 @@ import { ModuleIcon } from '../../components/ModuleIcon.jsx'
 import { filterModules } from '../../layouts/navigation.js'
 import { HospitalOverview } from './HospitalOverview.jsx'
 
-export function PortalDashboard({ title: portalTitle = 'Admin' }) {
+export function PortalDashboard({ title: portalTitle }) {
   const { user } = useAuth()
   const groups = useOutletContext()
   const [search, setSearch] = useState('')
   const visible = filterModules(groups, search)
   const date = new Intl.DateTimeFormat('en-GB', { dateStyle: 'full', timeZone: 'Asia/Kolkata' }).format(new Date())
   return <section className="portal-dashboard">
-    <header className="dashboard-heading">
+    <header className={portalTitle ? 'dashboard-heading' : 'dashboard-heading admin-banner'}>
       <small>Welcome to CarePlus</small>
-      <h1>{portalTitle} Dashboard</h1>
+      <h1>{portalTitle ?? 'Admin'} Dashboard</h1>
       <p><CalendarDays size={16} aria-hidden="true" />{date}</p>
     </header>
     <HospitalOverview key={[user.id, ...user.roles, ...user.permissions].join(':')} user={user} groups={groups} />
